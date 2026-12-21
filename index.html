@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClipForge — Browser Clipper Automation for Shorts, Reels & TikTok</title>
+  <meta name="description" content="Turn a long video you own into vertical clips in your browser. Auto-detect high-energy highlights and silence, reframe to 9:16, burn in captions and export — no upload, no server.">
+  <meta name="theme-color" content="#0b0d12">
+  <meta property="og:title" content="ClipForge — Browser Clipper Automation">
+  <meta property="og:description" content="Auto-highlight, silence-skip, vertical reframe, captions and export. Your video never leaves your device.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23c8f542'/%3E%3Cpath d='M24 16v32M24 32l18-14M24 32l18 14' stroke='%230b0d12' stroke-width='7' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"WebApplication","name":"ClipForge","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","description":"Browser-only clipper automation: highlight detection, silence skipping, vertical reframing, captions and export.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="ClipForge home">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M24 14v36M24 32l20-16M24 32l20 16"/></svg></span>
+      <span>Clip<em>Forge</em></span>
+    </a>
+    <nav class="topnav" aria-label="Page">
+      <a href="#studio">Studio</a>
+      <a href="#how">How it works</a>
+      <a href="#limits">Honest limits</a>
+    </nav>
+    <span class="privacy-pill">100% on-device · no upload</span>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Clipper automation · browser MVP</p>
+        <h1>Long video in.<br><span>Vertical clips out.</span></h1>
+        <p class="lede">Drop a video you own. ClipForge scans the audio for high-energy moments and dead silence, reframes to 9:16, burns in your hook and captions, and exports — all inside this tab.</p>
+        <ul class="hero-points">
+          <li>Auto-highlight detection</li>
+          <li>Silence skipping</li>
+          <li>Captions + hook text</li>
+          <li>Batch export</li>
+        </ul>
+      </div>
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload a video file">
+        <input type="file" id="fileInput" accept="video/*,.mkv,.mov,.webm,.mp4,.m4v" hidden>
+        <div class="drop-icon" aria-hidden="true">↑</div>
+        <strong>Drop your video here</strong>
+        <span>or click to browse · MP4, WebM, MOV</span>
+        <small>Your file is processed locally. Nothing is uploaded, ever.</small>
+        <button type="button" class="btn btn-ghost" id="demoBtn">No video handy? Generate a test clip</button>
+      </div>
+    </section>
+
+    <section class="studio" id="studio" aria-label="Clip studio">
+      <div class="panel panel-left">
+        <h2><span class="step">1</span> Source</h2>
+        <div class="file-meta" id="fileMeta">
+          <p class="muted">No video loaded yet. Upload one above and the studio wakes up.</p>
+        </div>
+
+        <h2><span class="step">2</span> Auto clips</h2>
+        <div class="grid-2">
+          <label>Clip length
+            <select id="clipLength">
+              <option value="15">15 seconds</option>
+              <option value="30" selected>30 seconds</option>
+              <option value="45">45 seconds</option>
+              <option value="60">60 seconds</option>
+              <option value="90">90 seconds</option>
+            </select>
+          </label>
+          <label>How many
+            <select id="clipCount">
+              <option value="3">3 clips</option>
+              <option value="5" selected>5 clips</option>
+              <option value="8">8 clips</option>
+            </select>
+          </label>
+        </div>
+        <label class="slider-label">Highlight sensitivity <output id="sensitivityOut">60%</output>
+          <input type="range" id="sensitivity" min="0" max="100" value="60">
+        </label>
+        <button type="button" class="btn btn-primary btn-block" id="analyzeBtn" disabled>Analyze audio & find clips</button>
+        <p class="hint" id="analyzeHint">Analysis reads the audio track locally. Long files take a moment and use real RAM — close the 40 Chrome tabs first.</p>
+        <div class="clip-list" id="clipList" aria-live="polite"></div>
+
+        <h2><span class="step">3</span> Silence</h2>
+        <label class="check"><input type="checkbox" id="skipSilence"> Skip silent gaps while playing & exporting</label>
+        <div class="btn-row">
+          <button type="button" class="btn btn-ghost" id="trimSpeechBtn" disabled>Trim to speech</button>
+          <button type="button" class="btn btn-ghost" id="silenceBtn" disabled>List silence</button>
+        </div>
+        <div class="silence-list" id="silenceList"></div>
+      </div>
+
+      <div class="panel panel-center">
+        <div class="preview-wrap" id="previewWrap">
+          <canvas id="preview" width="720" height="1280" aria-label="Clip preview"></canvas>
+          <div class="preview-empty" id="previewEmpty">
+            <strong>Preview</strong>
+            <span>Your vertical clip renders here in real time.</span>
+          </div>
+        </div>
+        <video id="sourceVideo" playsinline preload="metadata" hidden></video>
+
+        <div class="transport">
+          <button type="button" class="btn btn-icon" id="playBtn" disabled aria-label="Play or pause">▶</button>
+          <span class="time" id="timeLabel">00:00.0 / 00:00.0</span>
+          <label class="check compact"><input type="checkbox" id="loopClip" checked> Loop clip</label>
+          <label class="check compact"><input type="checkbox" id="showGuides" checked> Safe-area guides</label>
+        </div>
+
+        <canvas id="waveform" height="84" aria-label="Audio waveform timeline. Click to seek."></canvas>
+        <div class="timeline-labels"><span id="trimStartLabel">In 00:00.0</span><span id="clipDurationLabel">Clip 0.0s</span><span id="trimEndLabel">Out 00:00.0</span></div>
+
+        <div class="grid-2">
+          <label>Start (seconds)
+            <span class="inline-input"><input type="number" id="startInput" min="0" step="0.1" value="0" disabled>
+            <button type="button" class="btn btn-mini" id="setStartBtn" disabled title="Keyboard: I">Set I</button></span>
+          </label>
+          <label>End (seconds)
+            <span class="inline-input"><input type="number" id="endInput" min="0" step="0.1" value="0" disabled>
+            <button type="button" class="btn btn-mini" id="setEndBtn" disabled title="Keyboard: O">Set O</button></span>
+          </label>
+        </div>
+        <input type="range" id="startRange" min="0" max="100" step="0.1" value="0" disabled aria-label="Clip start">
+        <input type="range" id="endRange" min="0" max="100" step="0.1" value="100" disabled aria-label="Clip end">
+        <p class="hint">Shortcuts: <kbd>Space</kbd> play · <kbd>I</kbd>/<kbd>O</kbd> set in/out · <kbd>←</kbd>/<kbd>→</kbd> nudge 1s</p>
+      </div>
+
+      <div class="panel panel-right">
+        <h2><span class="step">4</span> Frame</h2>
+        <div class="segmented" id="aspectGroup" role="group" aria-label="Aspect ratio">
+          <button type="button" data-aspect="9:16" class="active">9:16</button>
+          <button type="button" data-aspect="4:5">4:5</button>
+          <button type="button" data-aspect="1:1">1:1</button>
+          <button type="button" data-aspect="16:9">16:9</button>
+        </div>
+        <label>Fit mode
+          <select id="fitMode">
+            <option value="fill" selected>Fill — crop to frame</option>
+            <option value="blur">Blur background — fit whole video</option>
+            <option value="contain">Contain — black bars</option>
+          </select>
+        </label>
+        <label class="slider-label">Zoom <output id="zoomOut">100%</output>
+          <input type="range" id="zoom" min="100" max="250" value="100">
+        </label>
+        <label class="slider-label">Shift left / right <output id="offsetXOut">0%</output>
+          <input type="range" id="offsetX" min="-50" max="50" value="0">
+        </label>
+        <label class="slider-label">Shift up / down <output id="offsetYOut">0%</output>
+          <input type="range" id="offsetY" min="-50" max="50" value="0">
+        </label>
+
+        <h2><span class="step">5</span> Text</h2>
+        <label>Hook title (top of clip)
+          <input type="text" id="hookText" maxlength="90" placeholder="Wait for the ending…">
+        </label>
+        <label>Caption for whole clip
+          <textarea id="captionText" rows="2" maxlength="220" placeholder="Or import an .srt / .vtt below for timed captions"></textarea>
+        </label>
+        <div class="btn-row">
+          <label class="btn btn-ghost file-btn">Import .srt / .vtt
+            <input type="file" id="captionFile" accept=".srt,.vtt,text/plain" hidden>
+          </label>
+          <button type="button" class="btn btn-ghost" id="clearCaptionsBtn" disabled>Clear timed</button>
+        </div>
+        <p class="hint" id="captionStatus">No timed captions loaded.</p>
+        <div class="grid-2">
+          <label>Caption size
+            <select id="captionSize">
+              <option value="0.82">Small</option>
+              <option value="1" selected>Medium</option>
+              <option value="1.25">Large</option>
+              <option value="1.55">Huge</option>
+            </select>
+          </label>
+          <label>Caption position
+            <select id="captionPos">
+              <option value="0.78" selected>Lower third</option>
+              <option value="0.58">Middle</option>
+              <option value="0.32">Upper</option>
+            </select>
+          </label>
+        </div>
+        <label>Caption colour
+          <input type="color" id="captionColor" value="#ffffff">
+        </label>
+
+        <h2><span class="step">6</span> Export</h2>
+        <div class="grid-2">
+          <label>Quality
+            <select id="quality">
+              <option value="720" selected>720p class — faster</option>
+              <option value="1080">1080p class — sharper</option>
+            </select>
+          </label>
+          <label>Audio
+            <select id="audioMode">
+              <option value="keep" selected>Keep original</option>
+              <option value="mute">Mute export</option>
+            </select>
+          </label>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="exportBtn" disabled>Export current clip</button>
+        <button type="button" class="btn btn-ghost btn-block" id="exportBatchBtn" disabled>Export selected auto clips</button>
+        <div class="progress" id="progressWrap" hidden>
+          <div class="progress-bar"><span id="progressBar"></span></div>
+          <span id="progressLabel">Exporting…</span>
+          <button type="button" class="btn btn-mini btn-danger" id="cancelExportBtn">Cancel</button>
+        </div>
+        <p class="hint">Export renders in real time: a 30s clip takes ~30s. Keep this tab in front. Chrome/Edge export WebM; Safari may export MP4. Both upload fine to TikTok, Reels and Shorts.</p>
+        <div class="export-log" id="exportLog" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="info" id="how">
+      <h2>How the automation actually works</h2>
+      <div class="cards">
+        <article><strong>1 · Audio scan</strong><p>Your browser decodes the audio track and measures energy in quarter-second windows. Loud, sustained, speech-dense sections score highest.</p></article>
+        <article><strong>2 · Silence map</strong><p>Quiet stretches are mapped against your file's own noise floor, so playback and export can jump over dead air instead of boring everyone to death.</p></article>
+        <article><strong>3 · Reframe & burn-in</strong><p>The clip is redrawn onto a vertical canvas with your crop, zoom, hook title and captions baked into every frame.</p></article>
+        <article><strong>4 · Local export</strong><p>Canvas + original audio are recorded straight to a downloadable file. No server, no queue, no watermark, no upload.</p></article>
+      </div>
+    </section>
+
+    <section class="info" id="limits">
+      <h2>Honest limits — read before whining</h2>
+      <ul class="limits">
+        <li><strong>No YouTube/Twitch downloading.</strong> A static browser page cannot legally or technically rip streams. Bring a file you own or have rights to clip.</li>
+        <li><strong>No speech-to-text yet.</strong> Highlight detection is audio-energy based; it cannot hear jokes or context. Import an .srt/.vtt for timed captions, or type one caption per clip. Real Whisper transcription needs the backend version.</li>
+        <li><strong>No face tracking yet.</strong> Use zoom + shift to frame the subject. Automatic subject tracking is a backend/next-phase feature.</li>
+        <li><strong>Export is real-time</strong> and format depends on your browser (WebM on Chrome/Edge, MP4 on Safari). Very long or huge files will eat RAM during analysis.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <span>ClipForge browser MVP</span>
+    <span>Clip your own content. Respect other creators' rights.</span>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="logic.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
