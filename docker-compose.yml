@@ -1,0 +1,19 @@
+services:
+  clipforge:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      # Set a real token before exposing this beyond your own machine.
+      CLIPFORGE_API_TOKEN: "${CLIPFORGE_API_TOKEN:-}"
+      CLIPFORGE_WHISPER_MODEL: "${CLIPFORGE_WHISPER_MODEL:-base}"
+      CLIPFORGE_CORS_ORIGINS: "${CLIPFORGE_CORS_ORIGINS:-https://phantomzero-x.github.io,http://localhost:8000,http://127.0.0.1:8000}"
+      CLIPFORGE_MAX_UPLOAD_MB: "${CLIPFORGE_MAX_UPLOAD_MB:-500}"
+    volumes:
+      - clipforge-data:/data
+    restart: unless-stopped
+
+volumes:
+  clipforge-data:

@@ -32,6 +32,13 @@
     progressWrap: $('progressWrap'), progressBar: $('progressBar'),
     progressLabel: $('progressLabel'), cancelExportBtn: $('cancelExportBtn'),
     exportLog: $('exportLog'), toast: $('toast'),
+    backendUrl: $('backendUrl'), backendKey: $('backendKey'),
+    backendLanguage: $('backendLanguage'), backendModel: $('backendModel'),
+    backendCaptionStyle: $('backendCaptionStyle'), backendLoudnorm: $('backendLoudnorm'),
+    backendTestBtn: $('backendTestBtn'), backendRunBtn: $('backendRunBtn'),
+    backendStatus: $('backendStatus'), backendProgressWrap: $('backendProgressWrap'),
+    backendProgressBar: $('backendProgressBar'), backendProgressLabel: $('backendProgressLabel'),
+    backendResults: $('backendResults'),
   };
   const ctx = els.preview.getContext('2d');
   const waveCtx = els.waveform.getContext('2d');
@@ -336,6 +343,7 @@
         <span>Type <b>${(file.type || 'video').replace(/[<>&"]/g, '')}</b></span>
       </div>`;
     setControlsEnabled(true);
+    els.backendRunBtn.disabled = false;
     setTrim(0, Math.min(state.duration, Number(els.clipLength.value) || 30), true);
     els.analyzeHint.textContent = file.size > 400 * 1024 * 1024
       ? 'Heads up: that file is huge. Audio analysis will use a lot of RAM and may fail on weaker devices. Manual trim/export still works.'
@@ -706,6 +714,165 @@
     }
   }
 
+
+  /* ---------- backend Whisper mode ---------- */
+  const BACKEND_KEY = 'clipforge-backend-v1';
+  function backendBase() {
+    return (els.backendUrl.value || '').trim().replace(/\/+$/, '');
+  }
+  function backendHeaders() {
+    const key = els.backendKey.value.trim();
+    return key ? { 'X-API-Key': key } : {};
+  }
+  function saveBackendSettings() {
+    try {
+      localStorage.setItem(BACKEND_KEY, JSON.stringify({
+        url: els.backendUrl.value, language: els.backendLanguage.value,
+        model: els.backendModel.value, captionStyle: els.backendCaptionStyle.value,
+        loudnorm: els.backendLoudnorm.value,
+      }));
+    } catch { /* ignore */ }
+  }
+  function loadBackendSettings() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(BACKEND_KEY) || 'null'); } catch { saved = null; }
+    const sameOrigin = !location.hostname.endsWith('github.io') && location.protocol.startsWith('http');
+    els.backendUrl.value = saved?.url || (sameOrigin ? location.origin : 'http://127.0.0.1:8000');
+    if (saved?.language) els.backendLanguage.value = saved.language;
+    if (saved?.model) els.backendModel.value = saved.model;
+    if (saved?.captionStyle) els.backendCaptionStyle.value = saved.captionStyle;
+    if (saved?.loudnorm) els.backendLoudnorm.value = saved.loudnorm;
+  }
+  async function backendFetch(path, options = {}) {
+    const base = backendBase();
+    if (!base) throw new Error('Set the backend URL first.');
+    let response;
+    try {
+      response = await fetch(base + path, {
+        ...options,
+        headers: { ...backendHeaders(), ...(options.headers || {}) },
+      });
+    } catch {
+      throw new Error(`Cannot reach backend at ${base}. Is it running? Start it, then test again.`);
+    }
+    if (!response.ok) {
+      let detail = `Backend error ${response.status}`;
+      try { detail = (await response.json()).detail || detail; } catch { /* keep default */ }
+      throw new Error(detail);
+    }
+    return response;
+  }
+  async function testBackend() {
+    els.backendStatus.textContent = 'Testing connection…';
+    try {
+      const health = await (await backendFetch('/api/health')).json();
+      els.backendStatus.textContent =
+        `Connected: ${health.service} v${health.version}, transcriber ${health.transcriber}, ` +
+        `default model ${health.default_model}, auth ${health.auth_required ? 'required' : 'off'}, ` +
+        `upload limit ${health.max_upload_mb} MB.`;
+      toast('Backend connected.');
+      saveBackendSettings();
+      return health;
+    } catch (error) {
+      els.backendStatus.textContent = error.message;
+      toast('Backend connection failed.');
+      return null;
+    }
+  }
+  async function downloadBackendFile(jobId, filePath, filename) {
+    const response = await backendFetch(`/api/jobs/${jobId}/files/${filePath}`);
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename || filePath.split('/').pop();
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  function renderBackendResults(job) {
+    const result = job.result;
+    els.backendResults.innerHTML = '';
+    if (!result) return;
+    const summary = document.createElement('div');
+    summary.className = 'clip-card';
+    summary.innerHTML = `
+      <div class="clip-top"><span class="score">${result.clips.length}</span>
+      <span class="clip-time">clips · ${result.language} · ${result.word_count} words</span></div>
+      <div class="clip-reason">${result.model} — ${String(result.transcript_excerpt || '').slice(0, 220).replace(/[<>&"]/g, '')}…</div>
+      <div class="backend-downloads">
+        <button type="button" data-file="${result.files.transcript_srt}">Transcript .srt</button>
+        <button type="button" data-file="${result.files.transcript_vtt}">Transcript .vtt</button>
+        <button type="button" data-file="${result.files.transcript_json}">Transcript .json</button>
+      </div>`;
+    els.backendResults.appendChild(summary);
+    for (const clip of result.clips) {
+      const card = document.createElement('div');
+      card.className = 'clip-card';
+      card.innerHTML = `
+        <div class="clip-top"><span class="score">${clip.score}</span>
+        <span class="clip-time">${L.formatTime(clip.start)} → ${L.formatTime(clip.end)}</span></div>
+        <div class="clip-reason">${clip.reasons.join(' · ')}<br>${String(clip.transcript_excerpt || '').slice(0, 180).replace(/[<>&"]/g, '')}</div>
+        <div class="backend-downloads">
+          <button type="button" data-file="${clip.video}">Download MP4 (${formatBytes(clip.size_bytes)})</button>
+          <button type="button" data-file="${clip.captions_srt}">.srt</button>
+          <button type="button" data-file="${clip.captions_vtt}">.vtt</button>
+          <button type="button" data-file="${clip.captions_ass}">.ass</button>
+        </div>`;
+      els.backendResults.appendChild(card);
+    }
+    els.backendResults.querySelectorAll('button[data-file]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        downloadBackendFile(job.id, btn.dataset.file).catch((e) => toast(e.message));
+      });
+    });
+  }
+  async function runBackend() {
+    if (!state.file) { toast('Load a video first, genius.'); return; }
+    saveBackendSettings();
+    els.backendRunBtn.disabled = true;
+    els.backendResults.innerHTML = '';
+    els.backendProgressWrap.hidden = false;
+    els.backendProgressBar.style.width = '2%';
+    els.backendProgressLabel.textContent = 'Uploading to backend…';
+    try {
+      const form = new FormData();
+      form.append('file', state.file, state.file.name);
+      form.append('language', els.backendLanguage.value);
+      form.append('model', els.backendModel.value);
+      form.append('clip_length', els.clipLength.value);
+      form.append('clip_count', els.clipCount.value);
+      form.append('aspect', state.aspect);
+      form.append('fit', els.fitMode.value);
+      form.append('caption_style', els.backendCaptionStyle.value);
+      form.append('hook_text', els.hookText.value.trim());
+      form.append('loudnorm', els.backendLoudnorm.value);
+      let job = await (await backendFetch('/api/jobs', { method: 'POST', body: form })).json();
+      els.backendStatus.textContent = `Job ${job.id} accepted. Transcription runs on your backend, not in this tab.`;
+      while (job.status !== 'done' && job.status !== 'failed') {
+        await new Promise((r) => setTimeout(r, 2000));
+        job = await (await backendFetch(`/api/jobs/${job.id}`)).json();
+        els.backendProgressBar.style.width = `${job.progress || 0}%`;
+        els.backendProgressLabel.textContent =
+          `${String(job.stage || job.status).replaceAll('_', ' ')} — ${job.progress || 0}%`;
+      }
+      if (job.status === 'failed') throw new Error(job.error || 'Backend job failed.');
+      els.backendProgressBar.style.width = '100%';
+      els.backendProgressLabel.textContent = 'Done. Download your clips below.';
+      els.backendStatus.textContent =
+        `Done: ${job.result.clips.length} clips, language ${job.result.language}, model ${job.result.model}.`;
+      renderBackendResults(job);
+      toast('Backend clips ready.');
+    } catch (error) {
+      els.backendStatus.textContent = error.message;
+      els.backendProgressLabel.textContent = 'Failed.';
+      toast('Backend job failed. Read the status line.');
+    } finally {
+      els.backendRunBtn.disabled = !state.file;
+    }
+  }
+
   /* ---------- events ---------- */
   els.dropzone.addEventListener('click', () => els.fileInput.click());
   els.dropzone.addEventListener('keydown', (e) => {
@@ -841,6 +1008,11 @@
   });
   window.addEventListener('resize', drawWaveform);
 
+  els.backendTestBtn.addEventListener('click', testBackend);
+  els.backendRunBtn.addEventListener('click', runBackend);
+  [els.backendUrl, els.backendLanguage, els.backendModel, els.backendCaptionStyle, els.backendLoudnorm]
+    .forEach((el) => el.addEventListener('change', saveBackendSettings));
+  loadBackendSettings();
   loadSettings();
   syncOutputs();
   resizeCanvas();

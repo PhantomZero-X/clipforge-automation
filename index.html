@@ -26,7 +26,7 @@
       <a href="#how">How it works</a>
       <a href="#limits">Honest limits</a>
     </nav>
-    <span class="privacy-pill">100% on-device · no upload</span>
+    <span class="privacy-pill">Browser mode: no upload</span>
   </header>
 
   <main>
@@ -213,6 +213,64 @@
         </div>
         <p class="hint">Export renders in real time: a 30s clip takes ~30s. Keep this tab in front. Chrome/Edge export WebM; Safari may export MP4. Both upload fine to TikTok, Reels and Shorts.</p>
         <div class="export-log" id="exportLog" aria-live="polite"></div>
+
+        <h2><span class="step">7</span> Backend Whisper</h2>
+        <p class="hint">Optional self-hosted backend: real Whisper transcription with word timestamps, transcript-aware highlight scoring, word-by-word karaoke captions, and fast ffmpeg MP4 rendering. Run it on your laptop or a VPS — see the repo README. Browser mode above needs none of this.</p>
+        <label>Backend URL
+          <input type="url" id="backendUrl" placeholder="http://127.0.0.1:8000" autocomplete="off">
+        </label>
+        <label>API key (only if your backend requires one)
+          <input type="password" id="backendKey" placeholder="Leave empty for local use" autocomplete="off">
+        </label>
+        <div class="grid-2">
+          <label>Language
+            <select id="backendLanguage">
+              <option value="auto" selected>Auto-detect</option>
+              <option value="en">English</option>
+              <option value="id">Indonesian</option>
+              <option value="es">Spanish</option>
+              <option value="ja">Japanese</option>
+              <option value="ko">Korean</option>
+              <option value="zh">Chinese</option>
+              <option value="hi">Hindi</option>
+              <option value="ar">Arabic</option>
+            </select>
+          </label>
+          <label>Whisper model
+            <select id="backendModel">
+              <option value="tiny">tiny — fastest, rough</option>
+              <option value="base" selected>base — balanced</option>
+              <option value="small">small — better</option>
+              <option value="medium">medium — slow, accurate</option>
+              <option value="large-v3">large-v3 — GPU territory</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid-2">
+          <label>Caption style
+            <select id="backendCaptionStyle">
+              <option value="karaoke" selected>Word-by-word karaoke</option>
+              <option value="block">Block lines</option>
+              <option value="none">No captions</option>
+            </select>
+          </label>
+          <label>Loudness
+            <select id="backendLoudnorm">
+              <option value="true" selected>Normalize (-14 LUFS)</option>
+              <option value="false">Keep original</option>
+            </select>
+          </label>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-ghost" id="backendTestBtn">Test connection</button>
+          <button type="button" class="btn btn-primary" id="backendRunBtn" disabled>Send video to backend</button>
+        </div>
+        <p class="hint" id="backendStatus">Backend not tested yet. It uses your loaded video, clip length/count, aspect, fit mode, and hook title from above.</p>
+        <div class="progress" id="backendProgressWrap" hidden>
+          <div class="progress-bar"><span id="backendProgressBar"></span></div>
+          <span id="backendProgressLabel">Working…</span>
+        </div>
+        <div class="clip-list" id="backendResults" aria-live="polite"></div>
       </div>
     </section>
 
@@ -223,6 +281,7 @@
         <article><strong>2 · Silence map</strong><p>Quiet stretches are mapped against your file's own noise floor, so playback and export can jump over dead air instead of boring everyone to death.</p></article>
         <article><strong>3 · Reframe & burn-in</strong><p>The clip is redrawn onto a vertical canvas with your crop, zoom, hook title and captions baked into every frame.</p></article>
         <article><strong>4 · Local export</strong><p>Canvas + original audio are recorded straight to a downloadable file. No server, no queue, no watermark, no upload.</p></article>
+        <article><strong>5 · Whisper backend</strong><p>Self-host the optional backend for real transcription with word timestamps, transcript-aware scoring, karaoke captions, and fast H.264 MP4 renders via ffmpeg.</p></article>
       </div>
     </section>
 
@@ -230,8 +289,8 @@
       <h2>Honest limits — read before whining</h2>
       <ul class="limits">
         <li><strong>No YouTube/Twitch downloading.</strong> A static browser page cannot legally or technically rip streams. Bring a file you own or have rights to clip.</li>
-        <li><strong>No speech-to-text yet.</strong> Highlight detection is audio-energy based; it cannot hear jokes or context. Import an .srt/.vtt for timed captions, or type one caption per clip. Real Whisper transcription needs the backend version.</li>
-        <li><strong>No face tracking yet.</strong> Use zoom + shift to frame the subject. Automatic subject tracking is a backend/next-phase feature.</li>
+        <li><strong>Speech-to-text needs the backend.</strong> Browser mode highlight detection is audio-energy based; it cannot hear jokes or context. Run the self-hosted Whisper backend (step 7) for transcription, transcript-aware scoring, and word-by-word captions — or import an .srt/.vtt in browser mode.</li>
+        <li><strong>No face tracking yet.</strong> Use zoom + shift to frame the subject, in both browser and backend mode. Automatic subject tracking is a next-phase feature.</li>
         <li><strong>Export is real-time</strong> and format depends on your browser (WebM on Chrome/Edge, MP4 on Safari). Very long or huge files will eat RAM during analysis.</li>
       </ul>
     </section>

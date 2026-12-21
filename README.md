@@ -22,15 +22,34 @@ high-energy highlights and silent gaps from the audio track, reframe to
 - Keyboard shortcuts: Space, I/O in/out points, arrow-key nudge.
 - Settings persist in `localStorage`. Video files never leave the device.
 
+## Backend Whisper mode (optional, self-hosted)
+
+Step 7 of the studio talks to the optional backend in `backend/`:
+faster-whisper transcription with word timestamps, transcript-aware
+highlight scoring (English + Indonesian hook words), word-by-word karaoke
+captions, loudness normalization, and fast H.264 MP4 rendering via ffmpeg.
+The backend also serves this studio same-origin when self-hosted.
+
+```bash
+docker compose up --build        # http://localhost:8000
+# or: cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+#     .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Full docs, API, and exposure warnings: [backend/README.md](backend/README.md).
+
 ## Honest limits
 
-- No YouTube/Twitch/stream downloading — bring a file you own or may clip.
-- Highlight detection is audio-energy based, not speech understanding.
-  No Whisper transcription or face tracking in the browser MVP; those need
-  the backend version (worker + yt-dlp + Whisper + ffmpeg).
-- Export renders in real time (30s clip ≈ 30s) and the container depends on
-  the browser. Keep the tab in front while exporting.
-- Very large files use significant RAM during audio analysis.
+- No YouTube/Twitch/stream downloading in either mode — bring a file you
+  own or may clip. URL fetching is deliberately absent.
+- Browser-mode highlight detection is audio-energy based, not speech
+  understanding. Whisper transcription needs the self-hosted backend;
+  GitHub Pages cannot run it.
+- No face tracking yet in either mode; framing is crop/blur/contain plus
+  manual zoom/shift in browser mode.
+- Browser export renders in real time (30s clip ≈ 30s) and the container
+  depends on the browser. Keep the tab in front while exporting.
+- Very large files use significant RAM during browser audio analysis.
 
 ## Run locally
 
@@ -46,6 +65,7 @@ server is the reliable route.
 
 ```bash
 node --test tests/logic.test.js
+cd backend && .venv/bin/python -m pytest tests/ -q
 ```
 
 Pure logic (highlight scoring, silence detection, caption parsing, output
@@ -58,3 +78,5 @@ sizes) lives in `logic.js` and is shared by the browser app and Node tests.
 - `logic.js` — pure, tested analysis logic
 - `app.js` — upload, preview rendering, waveform, export
 - `tests/logic.test.js` — Node test suite
+- `backend/` — FastAPI + faster-whisper backend (see backend/README.md)
+- `docker-compose.yml` — one-command self-hosting
